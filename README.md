@@ -1,23 +1,330 @@
 # LSTM-Based Human Activity Recognition (Behavior Sequence Classifier)
 
+An LSTM-based deep learning project that classifies human activities from smartphone inertial sensor sequences using the UCI HAR dataset. The repository includes dataset loading, model definition, training, evaluation, single-sample prediction, and a small Streamlit demo for inspecting model outputs.
+
 ## Overview
-An LSTM-based deep learning model that classifies human activities (walking, walking upstairs/downstairs, sitting, standing, laying) from smartphone accelerometer and gyroscope sensor sequences. Extends prior CNN-based image classification work into temporal/sequence modeling for behavior recognition.
+
+This project extends the human activity recognition task from static feature-based modeling to sequential modeling with recurrent neural networks. Instead of using hand-crafted feature vectors, it loads raw inertial signal windows and formats them as time series for an LSTM classifier.
+
+The model predicts one of six activities:
+
+- Walking
+- Walking Upstairs
+- Walking Downstairs
+- Sitting
+- Standing
+- Laying
+
+## Key Features
+
+- Loads raw inertial sensor windows from the UCI HAR dataset
+- Converts the signals into sequential tensors of shape `(samples, 128, 9)`
+- Builds and trains a 2-layer LSTM classifier in TensorFlow/Keras
+- Evaluates the model with accuracy and a classification report
+- Generates a confusion matrix plot
+- Supports single-sequence inference from saved model weights
+- Includes a simple Streamlit app for interactive inspection of predictions
 
 ## Dataset
-UCI HAR (Human Activity Recognition Using Smartphones) Dataset — 10,299 sequences from 30 subjects, each a 128-timestep window across 9 sensor channels (3-axis body acceleration, 3-axis gyroscope, 3-axis total acceleration).
 
-## Approach
-- Loaded and structured raw inertial signal sequences into (samples, 128, 9) tensors
-- Built a 2-layer LSTM classifier (LSTM(64) → Dropout → LSTM(32) → Dropout → Dense(32) → Dense(6, softmax)) in TensorFlow/Keras
-- Trained for 20 epochs with a 90/10 train/validation split
-- Evaluated on a held-out test set using accuracy, confusion matrix, and per-class precision/recall/F1
+This project uses the **UCI HAR (Human Activity Recognition Using Smartphones) Dataset**.
+
+According to the dataset README included in the repository:
+
+- 30 volunteers performed six activities
+- Each sample is a fixed-width window of 128 readings
+- The inertial signals come from smartphone accelerometer and gyroscope sensors
+- The dataset includes train and test splits
+
+In this project, the loaded inputs are structured as:
+
+```text
+(samples, 128, 9)
+```
+
+Where the 9 channels are:
+
+- 3-axis body acceleration
+- 3-axis gyroscope
+- 3-axis total acceleration
+
+The dataset attribution text is included in `data/UCI HAR Dataset/README.txt`.
+
+## Methodology
+
+The machine-learning pipeline implemented in the repository is:
+
+1. Load raw inertial signal files and labels
+2. Transpose each sample into a sequential tensor
+3. Train an LSTM-based classifier
+4. Validate during training using a train/validation split
+5. Evaluate on the held-out test set
+6. Produce predictions and class probabilities
+
+### Data Loading
+
+`data_loader.py` reads the inertial signal files from:
+
+```text
+data/UCI HAR Dataset/{train,test}/Inertial Signals/
+```
+
+It loads the following 9 signals:
+
+- `body_acc_x`
+- `body_acc_y`
+- `body_acc_z`
+- `body_gyro_x`
+- `body_gyro_y`
+- `body_gyro_z`
+- `total_acc_x`
+- `total_acc_y`
+- `total_acc_z`
+
+The labels are converted to zero-based class indices for model training.
+
+## Model Architecture
+
+The model is defined in `model.py` and implemented with TensorFlow/Keras.
+
+```text
+LSTM(64)
+→ Dropout(0.3)
+→ LSTM(32)
+→ Dropout(0.3)
+→ Dense(32, ReLU)
+→ Dense(6, softmax)
+```
+
+### Compilation
+
+- Optimizer: `adam`
+- Loss: `sparse_categorical_crossentropy`
+- Metric: `accuracy`
+
+## Training
+
+The training script `train.py`:
+
+- loads the dataset
+- builds the model
+- trains for **20 epochs**
+- uses a **90/10 training-validation split**
+- saves the trained model as `lstm_behavior_model.keras`
+- prints a quick test-set accuracy check after training
+
+## Evaluation
+
+The evaluation script `evaluate.py`:
+
+- loads the saved Keras model
+- predicts the full test set
+- prints a classification report
+- computes a confusion matrix
+- saves the plot as `confusion_matrix.png`
+
+The repository also includes the saved confusion matrix image for reference:
+
+![Confusion Matrix](confusion_matrix.png)
 
 ## Results
-- **Test Accuracy: 91.35%**
-- Near-perfect classification (93–99% precision/recall) on all locomotion activities (walking, walking upstairs/downstairs) and laying
-- Main confusion is between SITTING and STANDING (81–83% precision/recall) — expected, since both are static poses with very similar accelerometer/gyroscope signatures
 
-## Tech Stack
-Python, TensorFlow/Keras, NumPy, scikit-learn, matplotlib
+| Metric | Result |
+|---|---:|
+| Test Accuracy | 91.35% |
+
+### Activity-level observations
+
+- Walking, walking upstairs, and walking downstairs are classified strongly
+- Laying is also classified very well
+- The main confusion is between sitting and standing
+- Precision/recall for the static activities is approximately 81–83%
+- This confusion is reasonable because sitting and standing can have very similar inertial sensor signatures
+
+## Confusion Matrix
+
+The confusion matrix is generated by `evaluate.py` and saved as:
+
+```text
+confusion_matrix.png
+```
+
+It visualizes class-level errors and shows the strongest confusion between **Sitting** and **Standing**.
 
 ## Project Structure
+
+```text
+lstm-behavior-classifier/
+├── data/
+│   └── UCI HAR Dataset/        # Dataset files and dataset README
+├── app.py                      # Streamlit demo for interactive predictions
+├── data_loader.py              # Loads and structures the inertial signal sequences
+├── evaluate.py                 # Test-set evaluation, report, and confusion matrix
+├── lstm_behavior_model.keras    # Saved trained Keras model
+├── model.py                    # LSTM model architecture definition
+├── predict.py                  # Single-sequence inference script
+├── train.py                    # Model training script
+├── confusion_matrix.png        # Saved evaluation visualization
+├── requirements.txt            # Python dependencies
+├── README.md                   # Project documentation
+└── .gitignore                  # Local-only and generated file exclusions
+```
+
+### File responsibilities
+
+- **`data_loader.py`** — loads inertial signals and labels, returns train/test tensors
+- **`model.py`** — defines the LSTM classifier architecture
+- **`train.py`** — trains the model and saves `lstm_behavior_model.keras`
+- **`evaluate.py`** — evaluates the saved model and generates `confusion_matrix.png`
+- **`predict.py`** — runs inference on a few random test samples
+- **`app.py`** — Streamlit interface for inspecting a test sample and its prediction
+- **`lstm_behavior_model.keras`** — serialized trained model included in the repository
+
+## Tech Stack
+
+- Python
+- TensorFlow / Keras
+- NumPy
+- scikit-learn
+- Matplotlib
+- Streamlit
+
+## Installation
+
+Clone the repository:
+
+```bash
+git clone https://github.com/AhmadBaloch284/lstm-behavior-classifier.git
+cd lstm-behavior-classifier
+```
+
+Create a virtual environment:
+
+### macOS / Linux
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+```
+
+### Windows
+
+```bash
+python -m venv venv
+venv\Scripts\activate
+```
+
+Install dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+The virtual environment is intentionally excluded from version control via `.gitignore`, so each user should create it locally.
+
+## Usage
+
+### 1) Train the model
+
+```bash
+python train.py
+```
+
+This will:
+
+- load the dataset
+- train the LSTM classifier
+- save the trained model as `lstm_behavior_model.keras`
+
+### 2) Evaluate the trained model
+
+```bash
+python evaluate.py
+```
+
+This will:
+
+- run prediction on the test split
+- print a classification report
+- save `confusion_matrix.png`
+
+### 3) Run sample predictions
+
+```bash
+python predict.py
+```
+
+This will:
+
+- load `lstm_behavior_model.keras`
+- sample 5 random test sequences
+- print the true label, predicted label, and confidence
+
+### 4) Launch the Streamlit demo
+
+```bash
+streamlit run app.py
+```
+
+This app lets you:
+
+- select a test sample
+- compare the true and predicted labels
+- view the total acceleration signal
+- inspect the prediction confidence across all classes
+
+## Reproducibility
+
+To reproduce the project locally:
+
+1. Clone the repository
+2. Create a local virtual environment
+3. Install dependencies from `requirements.txt`
+4. Use the included dataset under `data/UCI HAR Dataset/`
+5. Run `train.py`, `evaluate.py`, or `predict.py` as needed
+
+The repository already includes:
+
+- the dataset files needed by the scripts
+- the saved trained model: `lstm_behavior_model.keras`
+- the confusion matrix visualization: `confusion_matrix.png`
+
+A local `venv/` directory is not tracked in Git and should be created on each machine.
+
+## Limitations
+
+- The model is trained and evaluated on the UCI HAR dataset, so performance is tied to that dataset’s sensor characteristics and preprocessing
+- Sitting and standing are difficult to separate because their inertial signatures are similar
+- Generalization may differ across devices, sensor placements, subjects, and real-world settings outside the dataset distribution
+
+## Future Improvements
+
+Potential future work could include:
+
+- Hyperparameter tuning
+- More extensive validation
+- Data augmentation for sensor sequences
+- Comparing LSTM with GRU, CNN-LSTM, or Transformer-based models
+- Improving discrimination between static activities such as sitting and standing
+- Testing robustness across subjects and sensor conditions
+
+## Dataset Attribution
+
+This project uses the **Human Activity Recognition Using Smartphones Dataset** by:
+
+- Jorge L. Reyes-Ortiz
+- Davide Anguita
+- Alessandro Ghio
+- Luca Oneto
+- Xavier Parra
+
+The dataset README in `data/UCI HAR Dataset/README.txt` states that use of the dataset in publications must be acknowledged by referencing the original publication.
+
+## Author
+
+**Ahmad Baloch**  
+GitHub: [AhmadBaloch284](https://github.com/AhmadBaloch284)
+
+## License
+
+No license file is currently specified in this repository.
